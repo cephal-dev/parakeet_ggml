@@ -15,10 +15,12 @@ void main(List<String> args) async {
       ..level = Level.WARNING
       ..onRecord.listen((record) => stderr.writeln(record.message));
     final code = input.config.code;
+    final sourceDir = input.packageRoot.resolve('src/');
+    _forgetOtherSource(input.outputDirectory, sourceDir);
     final install = input.outputDirectory.resolve('install/');
     await CMakeBuilder.create(
       name: 'parakeet_ggml',
-      sourceDir: input.packageRoot.resolve('src/'),
+      sourceDir: sourceDir,
       defines: {
         'CMAKE_BUILD_TYPE': 'Release',
         'CMAKE_INSTALL_PREFIX': install.toFilePath(),
@@ -52,4 +54,32 @@ void main(List<String> args) async {
     );
     output.dependencies.add(input.packageRoot.resolve('src/'));
   });
+}
+
+/// The build folder is kept from one version of this package to the next,
+/// but CMake refuses a cache made from other sources: a git dependency of
+/// another commit lives in another folder. Such a cache is removed; the
+/// sources fetched by CMake are kept.
+void _forgetOtherSource(Uri buildDir, Uri sourceDir) {
+  final cache = File.fromUri(buildDir.resolve('CMakeCache.txt'));
+  if (!cache.existsSync()) return;
+  final home = RegExp(
+    r'^CMAKE_HOME_DIRECTORY:INTERNAL=(.*)$',
+    multiLine: true,
+  ).firstMatch(cache.readAsStringSync())?.group(1);
+  // CMake writes C:/a/b where Windows gives C:\a\b.
+  String normal(String path) {
+    final slashes = Directory(
+      path,
+    ).absolute.path.replaceAll('\\', '/').replaceAll(RegExp(r'/+$'), '');
+    return Platform.isWindows ? slashes.toLowerCase() : slashes;
+  }
+
+  if (home != null &&
+      normal(home) == normal(Directory.fromUri(sourceDir).path)) {
+    return;
+  }
+  cache.deleteSync();
+  final files = Directory.fromUri(buildDir.resolve('CMakeFiles/'));
+  if (files.existsSync()) files.deleteSync(recursive: true);
 }
