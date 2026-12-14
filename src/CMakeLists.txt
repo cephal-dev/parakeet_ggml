@@ -48,6 +48,9 @@ set(PARAKEET_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(PARAKEET_INSTALL OFF CACHE BOOL "" FORCE)
 set(PARAKEET_CCACHE OFF CACHE BOOL "" FORCE)
 set(PARAKEET_COREML OFF CACHE BOOL "" FORCE)
+# OpenMP would need its runtime shipped next to the library (libomp.so on
+# Android) and does not exist on iOS; ggml runs its own threads.
+set(PARAKEET_OPENMP OFF CACHE BOOL "" FORCE)
 add_subdirectory(${qvac_speech_SOURCE_DIR}/engines/parakeet parakeet EXCLUDE_FROM_ALL)
 
 add_library(parakeet_ggml SHARED parakeet_ggml.cpp)
